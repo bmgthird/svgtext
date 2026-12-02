@@ -23,6 +23,15 @@ def plain_greek(fig):
         if new != old:
             text.set_text(new)
 
+def numerical_subscript(fig):
+    # matplotlib's mathtext doesn't support numerical subscripts, so replace them with Unicode.
+    for text in fig.findobj(Text):
+        old = text.get_text()
+        # this should work for any number of digits, e.g. $_1234567890$ -> ₁₂₃₄₅₆₇₈₉₀
+        new = re.sub(r"\$_([0-9]+)\$", lambda m: "".join(chr(8320 + int(d)) for d in m.group(1)), old)
+        if new != old:
+            text.set_text(new)
+
 def merge_svg_text(svg_path):
     # cnsplots exports via mutool, which positions every letter separately and splits
     # sub/superscripts + italics into separate <text>s. Keep only each run's starting x
@@ -54,10 +63,17 @@ def merge_svg_text(svg_path):
             parent.remove(child)
     tree.write(svg_path, encoding="utf-8", xml_declaration=True)
 
-def savefig(filepath, *, fig=None, **kwargs):
-    """cns.savefig(), with plain Greek and merged SVG textboxes."""
+def savefig(filepath, *, fig=None, convert_subscripts=True, **kwargs):
+    """
+    cns.savefig(), with plain Greek and merged SVG textboxes.
+    convert_subscripts=False disables numerical subscript conversion, 
+    which is useful if, e.g., the font you're using doesn't have chars for
+    the unicode subscript digits.
+    """
     fig = fig or plt.gcf()
     plain_greek(fig)
+    if convert_subscripts:
+        numerical_subscript(fig)
     cns.savefig(filepath, fig=fig, **kwargs)
     path = Path(filepath).expanduser()
     if path.suffix.lower() == ".svg":
